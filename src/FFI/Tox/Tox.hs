@@ -1,881 +1,725 @@
--- bazel-out/k8-fastbuild/bin/c-toxcore/tox/tox.h
-{-# LANGUAGE DeriveGeneric #-}
+{-# LANGUAGE CApiFFI #-}
+-- | Raw bindings to @tox.h@. "Network.Tox.C" is the safe API.
 module FFI.Tox.Tox where
 
-import           Data.MessagePack          (MessagePack)
-import           Data.Word                 (Word16, Word32, Word64)
-import           Foreign.C.Enum            (CEnum (..), CErr)
-import           Foreign.C.String          (CString)
-import           Foreign.C.Types           (CInt (..), CSize (..))
-import           Foreign.Ptr               (FunPtr, Ptr)
-import           GHC.Generics              (Generic)
-import           Test.QuickCheck.Arbitrary (Arbitrary (..),
-                                            arbitraryBoundedEnum)
+import           Data.Word          (Word16, Word32, Word64, Word8)
+import           FFI.Tox.Types      (CErrBootstrap, CErrConferenceById,
+                                     CErrConferenceDelete,
+                                     CErrConferenceGetType,
+                                     CErrConferenceInvite, CErrConferenceJoin,
+                                     CErrConferenceNew, CErrConferencePeerQuery,
+                                     CErrConferenceSendMessage,
+                                     CErrConferenceSetMaxOffline,
+                                     CErrConferenceTitle, CErrFileById,
+                                     CErrFileControl, CErrFileGet, CErrFileSeek,
+                                     CErrFileSend, CErrFileSendChunk,
+                                     CErrFriendAdd, CErrFriendByPublicKey,
+                                     CErrFriendCustomPacket, CErrFriendDelete,
+                                     CErrFriendGetLastOnline,
+                                     CErrFriendGetPublicKey, CErrFriendQuery,
+                                     CErrFriendSendMessage, CErrGetPort,
+                                     CErrGroupById, CErrGroupDisconnect,
+                                     CErrGroupInviteAccept,
+                                     CErrGroupInviteFriend,
+                                     CErrGroupIsConnected, CErrGroupJoin,
+                                     CErrGroupKickPeer, CErrGroupLeave,
+                                     CErrGroupNew, CErrGroupPeerQuery,
+                                     CErrGroupSelfNameSet, CErrGroupSelfQuery,
+                                     CErrGroupSelfStatusSet,
+                                     CErrGroupSendCustomPacket,
+                                     CErrGroupSendCustomPrivatePacket,
+                                     CErrGroupSendMessage,
+                                     CErrGroupSendPrivateMessage,
+                                     CErrGroupSetIgnore, CErrGroupSetPassword,
+                                     CErrGroupSetPeerLimit,
+                                     CErrGroupSetPrivacyState, CErrGroupSetRole,
+                                     CErrGroupSetTopicLock,
+                                     CErrGroupSetVoiceState,
+                                     CErrGroupStateQuery, CErrGroupTopicSet,
+                                     CErrNew, CErrSetInfo, CErrSetTyping,
+                                     ConferenceConnectedCb, ConferenceInviteCb,
+                                     ConferenceMessageCb,
+                                     ConferencePeerListChangedCb,
+                                     ConferencePeerNameCb, ConferenceTitleCb,
+                                     FileChunkRequestCb, FileRecvCb,
+                                     FileRecvChunkCb, FileRecvControlCb,
+                                     FriendConnectionStatusCb,
+                                     FriendLosslessPacketCb,
+                                     FriendLossyPacketCb, FriendMessageCb,
+                                     FriendNameCb, FriendReadReceiptCb,
+                                     FriendRequestCb, FriendStatusCb,
+                                     FriendStatusMessageCb, FriendTypingCb,
+                                     GroupCustomPacketCb,
+                                     GroupCustomPrivatePacketCb, GroupInviteCb,
+                                     GroupJoinFailCb, GroupMessageCb,
+                                     GroupModerationCb, GroupPasswordCb,
+                                     GroupPeerExitCb, GroupPeerJoinCb,
+                                     GroupPeerLimitCb, GroupPeerNameCb,
+                                     GroupPeerStatusCb, GroupPrivacyStateCb,
+                                     GroupPrivateMessageCb, GroupSelfJoinCb,
+                                     GroupTopicCb, GroupTopicLockCb,
+                                     GroupVoiceStateCb, OptionsPtr,
+                                     SelfConnectionStatusCb, ToxPtr)
+import           Foreign.C.ConstPtr (ConstPtr (..))
+import           Foreign.C.String   (CString)
+import           Foreign.C.Types    (CBool (..), CChar (..), CInt (..),
+                                     CSize (..))
+import           Foreign.Ptr        (FunPtr, Ptr)
 
-data ToxStruct
-type ToxPtr = Ptr ToxStruct
-foreign import ccall tox_version_major :: Word32
-foreign import ccall tox_version_minor :: Word32
-foreign import ccall tox_version_patch :: Word32
-foreign import ccall tox_version_is_compatible :: Word32 -> Word32 -> Word32 -> IO Bool
-foreign import ccall tox_public_key_size :: Word32
-foreign import ccall tox_secret_key_size :: Word32
-foreign import ccall tox_conference_uid_size :: Word32
-foreign import ccall tox_conference_id_size :: Word32
-foreign import ccall tox_nospam_size :: Word32
-foreign import ccall tox_address_size :: Word32
-foreign import ccall tox_max_name_length :: Word32
-foreign import ccall tox_max_status_message_length :: Word32
-foreign import ccall tox_max_friend_request_length :: Word32
-foreign import ccall tox_max_message_length :: Word32
-foreign import ccall tox_max_custom_packet_size :: Word32
-foreign import ccall tox_hash_length :: Word32
-foreign import ccall tox_file_id_length :: Word32
-foreign import ccall tox_max_filename_length :: Word32
-foreign import ccall tox_max_hostname_length :: Word32
-data UserStatus
-    = UserStatusNone
-    | UserStatusAway
-    | UserStatusBusy
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack UserStatus
-instance Arbitrary UserStatus where arbitrary = arbitraryBoundedEnum
-data MessageType
-    = MessageTypeNormal
-    | MessageTypeAction
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack MessageType
-instance Arbitrary MessageType where arbitrary = arbitraryBoundedEnum
-data ProxyType
-    = ProxyTypeNone
-    | ProxyTypeHttp
-    | ProxyTypeSocks5
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ProxyType
-instance Arbitrary ProxyType where arbitrary = arbitraryBoundedEnum
-data SavedataType
-    = SavedataTypeNone
-    | SavedataTypeToxSave
-    | SavedataTypeSecretKey
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack SavedataType
-instance Arbitrary SavedataType where arbitrary = arbitraryBoundedEnum
-data LogLevel
-    = LogLevelTrace
-    | LogLevelDebug
-    | LogLevelInfo
-    | LogLevelWarning
-    | LogLevelError
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack LogLevel
-instance Arbitrary LogLevel where arbitrary = arbitraryBoundedEnum
-type LogCb = ToxPtr -> CEnum LogLevel -> CString -> Word32 -> CString -> CString -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapLogCb :: LogCb -> IO (FunPtr LogCb)
-data OptionsStruct
-type OptionsPtr = Ptr OptionsStruct
-foreign import ccall tox_options_get_ipv6_enabled :: OptionsPtr -> IO Bool
-foreign import ccall tox_options_set_ipv6_enabled :: OptionsPtr -> Bool -> IO ()
-foreign import ccall tox_options_get_udp_enabled :: OptionsPtr -> IO Bool
-foreign import ccall tox_options_set_udp_enabled :: OptionsPtr -> Bool -> IO ()
-foreign import ccall tox_options_get_local_discovery_enabled :: OptionsPtr -> IO Bool
-foreign import ccall tox_options_set_local_discovery_enabled :: OptionsPtr -> Bool -> IO ()
-foreign import ccall tox_options_get_dht_announcements_enabled :: OptionsPtr -> IO Bool
-foreign import ccall tox_options_set_dht_announcements_enabled :: OptionsPtr -> Bool -> IO ()
-foreign import ccall tox_options_get_proxy_type :: OptionsPtr -> IO (CEnum ProxyType)
-foreign import ccall tox_options_set_proxy_type :: OptionsPtr -> CEnum ProxyType -> IO ()
-foreign import ccall tox_options_get_proxy_host :: OptionsPtr -> IO CString
-foreign import ccall tox_options_set_proxy_host :: OptionsPtr -> CString -> IO ()
-foreign import ccall tox_options_get_proxy_port :: OptionsPtr -> IO Word16
-foreign import ccall tox_options_set_proxy_port :: OptionsPtr -> Word16 -> IO ()
-foreign import ccall tox_options_get_start_port :: OptionsPtr -> IO Word16
-foreign import ccall tox_options_set_start_port :: OptionsPtr -> Word16 -> IO ()
-foreign import ccall tox_options_get_end_port :: OptionsPtr -> IO Word16
-foreign import ccall tox_options_set_end_port :: OptionsPtr -> Word16 -> IO ()
-foreign import ccall tox_options_get_tcp_port :: OptionsPtr -> IO Word16
-foreign import ccall tox_options_set_tcp_port :: OptionsPtr -> Word16 -> IO ()
-foreign import ccall tox_options_get_hole_punching_enabled :: OptionsPtr -> IO Bool
-foreign import ccall tox_options_set_hole_punching_enabled :: OptionsPtr -> Bool -> IO ()
-foreign import ccall tox_options_get_savedata_type :: OptionsPtr -> IO (CEnum SavedataType)
-foreign import ccall tox_options_set_savedata_type :: OptionsPtr -> CEnum SavedataType -> IO ()
-foreign import ccall tox_options_get_savedata_data :: OptionsPtr -> IO CString
-foreign import ccall tox_options_set_savedata_data :: OptionsPtr -> CString -> CSize -> IO ()
-foreign import ccall tox_options_get_savedata_length :: OptionsPtr -> IO CSize
-foreign import ccall tox_options_set_savedata_length :: OptionsPtr -> CSize -> IO ()
-foreign import ccall tox_options_get_log_callback :: OptionsPtr -> IO (FunPtr LogCb)
-foreign import ccall tox_options_set_log_callback :: OptionsPtr -> FunPtr LogCb -> IO ()
-foreign import ccall tox_options_get_log_user_data :: OptionsPtr -> IO (Ptr ())
-foreign import ccall tox_options_set_log_user_data :: OptionsPtr -> Ptr () -> IO ()
-foreign import ccall tox_options_get_experimental_thread_safety :: OptionsPtr -> IO Bool
-foreign import ccall tox_options_set_experimental_thread_safety :: OptionsPtr -> Bool -> IO ()
-foreign import ccall tox_options_default :: OptionsPtr -> IO ()
-data ErrOptionsNew
-    = ErrOptionsNewMalloc
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrOptionsNew
-instance Arbitrary ErrOptionsNew where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_options_new :: CErr ErrOptionsNew -> IO OptionsPtr
-foreign import ccall tox_options_free :: OptionsPtr -> IO ()
-data ErrNew
-    = ErrNewNull
-    | ErrNewMalloc
-    | ErrNewPortAlloc
-    | ErrNewProxyBadType
-    | ErrNewProxyBadHost
-    | ErrNewProxyBadPort
-    | ErrNewProxyNotFound
-    | ErrNewLoadEncrypted
-    | ErrNewLoadBadFormat
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrNew
-instance Arbitrary ErrNew where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_new :: OptionsPtr -> CErr ErrNew -> IO ToxPtr
-foreign import ccall tox_kill :: ToxPtr -> IO ()
-foreign import ccall tox_get_savedata_size :: ToxPtr -> IO CSize
-foreign import ccall tox_get_savedata :: ToxPtr -> CString -> IO ()
-data ErrBootstrap
-    = ErrBootstrapNull
-    | ErrBootstrapBadHost
-    | ErrBootstrapBadPort
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrBootstrap
-instance Arbitrary ErrBootstrap where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_bootstrap :: ToxPtr -> CString -> Word16 -> CString -> CErr ErrBootstrap -> IO Bool
-foreign import ccall tox_add_tcp_relay :: ToxPtr -> CString -> Word16 -> CString -> CErr ErrBootstrap -> IO Bool
-data Connection
-    = ConnectionNone
-    | ConnectionTcp
-    | ConnectionUdp
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack Connection
-instance Arbitrary Connection where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_self_get_connection_status :: ToxPtr -> IO (CEnum Connection)
-type SelfConnectionStatusCb = ToxPtr -> CEnum Connection -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapSelfConnectionStatusCb :: SelfConnectionStatusCb -> IO (FunPtr SelfConnectionStatusCb)
-foreign import ccall tox_callback_self_connection_status :: ToxPtr -> FunPtr SelfConnectionStatusCb -> IO ()
-foreign import ccall tox_iteration_interval :: ToxPtr -> IO Word32
-foreign import ccall tox_iterate :: ToxPtr -> Ptr () -> IO ()
-foreign import ccall tox_self_get_address :: ToxPtr -> CString -> IO ()
-foreign import ccall tox_self_set_nospam :: ToxPtr -> Word32 -> IO ()
-foreign import ccall tox_self_get_nospam :: ToxPtr -> IO Word32
-foreign import ccall tox_self_get_public_key :: ToxPtr -> CString -> IO ()
-foreign import ccall tox_self_get_secret_key :: ToxPtr -> CString -> IO ()
-data ErrSetInfo
-    = ErrSetInfoNull
-    | ErrSetInfoTooLong
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrSetInfo
-instance Arbitrary ErrSetInfo where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_self_set_name :: ToxPtr -> CString -> CSize -> CErr ErrSetInfo -> IO Bool
-foreign import ccall tox_self_get_name_size :: ToxPtr -> IO CSize
-foreign import ccall tox_self_get_name :: ToxPtr -> CString -> IO ()
-foreign import ccall tox_self_set_status_message :: ToxPtr -> CString -> CSize -> CErr ErrSetInfo -> IO Bool
-foreign import ccall tox_self_get_status_message_size :: ToxPtr -> IO CSize
-foreign import ccall tox_self_get_status_message :: ToxPtr -> CString -> IO ()
-foreign import ccall tox_self_set_status :: ToxPtr -> CEnum UserStatus -> IO ()
-foreign import ccall tox_self_get_status :: ToxPtr -> IO (CEnum UserStatus)
-data ErrFriendAdd
-    = ErrFriendAddNull
-    | ErrFriendAddTooLong
-    | ErrFriendAddNoMessage
-    | ErrFriendAddOwnKey
-    | ErrFriendAddAlreadySent
-    | ErrFriendAddBadChecksum
-    | ErrFriendAddSetNewNospam
-    | ErrFriendAddMalloc
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFriendAdd
-instance Arbitrary ErrFriendAdd where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_friend_add :: ToxPtr -> CString -> CString -> CSize -> CErr ErrFriendAdd -> IO Word32
-foreign import ccall tox_friend_add_norequest :: ToxPtr -> CString -> CErr ErrFriendAdd -> IO Word32
-data ErrFriendDelete
-    = ErrFriendDeleteFriendNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFriendDelete
-instance Arbitrary ErrFriendDelete where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_friend_delete :: ToxPtr -> Word32 -> CErr ErrFriendDelete -> IO Bool
-data ErrFriendByPublicKey
-    = ErrFriendByPublicKeyNull
-    | ErrFriendByPublicKeyNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFriendByPublicKey
-instance Arbitrary ErrFriendByPublicKey where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_friend_by_public_key :: ToxPtr -> CString -> CErr ErrFriendByPublicKey -> IO Word32
-foreign import ccall tox_friend_exists :: ToxPtr -> Word32 -> IO Bool
-foreign import ccall tox_self_get_friend_list_size :: ToxPtr -> IO CSize
-foreign import ccall tox_self_get_friend_list :: ToxPtr -> Ptr Word32 -> IO ()
-data ErrFriendGetPublicKey
-    = ErrFriendGetPublicKeyFriendNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFriendGetPublicKey
-instance Arbitrary ErrFriendGetPublicKey where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_friend_get_public_key :: ToxPtr -> Word32 -> CString -> CErr ErrFriendGetPublicKey -> IO Bool
-data ErrFriendGetLastOnline
-    = ErrFriendGetLastOnlineFriendNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFriendGetLastOnline
-instance Arbitrary ErrFriendGetLastOnline where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_friend_get_last_online :: ToxPtr -> Word32 -> CErr ErrFriendGetLastOnline -> IO Word64
-data ErrFriendQuery
-    = ErrFriendQueryNull
-    | ErrFriendQueryFriendNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFriendQuery
-instance Arbitrary ErrFriendQuery where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_friend_get_name_size :: ToxPtr -> Word32 -> CErr ErrFriendQuery -> IO CSize
-foreign import ccall tox_friend_get_name :: ToxPtr -> Word32 -> CString -> CErr ErrFriendQuery -> IO Bool
-type FriendNameCb = ToxPtr -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFriendNameCb :: FriendNameCb -> IO (FunPtr FriendNameCb)
-foreign import ccall tox_callback_friend_name :: ToxPtr -> FunPtr FriendNameCb -> IO ()
-foreign import ccall tox_friend_get_status_message_size :: ToxPtr -> Word32 -> CErr ErrFriendQuery -> IO CSize
-foreign import ccall tox_friend_get_status_message :: ToxPtr -> Word32 -> CString -> CErr ErrFriendQuery -> IO Bool
-type FriendStatusMessageCb = ToxPtr -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFriendStatusMessageCb :: FriendStatusMessageCb -> IO (FunPtr FriendStatusMessageCb)
-foreign import ccall tox_callback_friend_status_message :: ToxPtr -> FunPtr FriendStatusMessageCb -> IO ()
-foreign import ccall tox_friend_get_status :: ToxPtr -> Word32 -> CErr ErrFriendQuery -> IO (CEnum UserStatus)
-type FriendStatusCb = ToxPtr -> Word32 -> CEnum UserStatus -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFriendStatusCb :: FriendStatusCb -> IO (FunPtr FriendStatusCb)
-foreign import ccall tox_callback_friend_status :: ToxPtr -> FunPtr FriendStatusCb -> IO ()
-foreign import ccall tox_friend_get_connection_status :: ToxPtr -> Word32 -> CErr ErrFriendQuery -> IO (CEnum Connection)
-type FriendConnectionStatusCb = ToxPtr -> Word32 -> CEnum Connection -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFriendConnectionStatusCb :: FriendConnectionStatusCb -> IO (FunPtr FriendConnectionStatusCb)
-foreign import ccall tox_callback_friend_connection_status :: ToxPtr -> FunPtr FriendConnectionStatusCb -> IO ()
-foreign import ccall tox_friend_get_typing :: ToxPtr -> Word32 -> CErr ErrFriendQuery -> IO Bool
-type FriendTypingCb = ToxPtr -> Word32 -> Bool -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFriendTypingCb :: FriendTypingCb -> IO (FunPtr FriendTypingCb)
-foreign import ccall tox_callback_friend_typing :: ToxPtr -> FunPtr FriendTypingCb -> IO ()
-data ErrSetTyping
-    = ErrSetTypingFriendNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrSetTyping
-instance Arbitrary ErrSetTyping where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_self_set_typing :: ToxPtr -> Word32 -> Bool -> CErr ErrSetTyping -> IO Bool
-data ErrFriendSendMessage
-    = ErrFriendSendMessageNull
-    | ErrFriendSendMessageFriendNotFound
-    | ErrFriendSendMessageFriendNotConnected
-    | ErrFriendSendMessageSendq
-    | ErrFriendSendMessageTooLong
-    | ErrFriendSendMessageEmpty
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFriendSendMessage
-instance Arbitrary ErrFriendSendMessage where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_friend_send_message :: ToxPtr -> Word32 -> CEnum MessageType -> CString -> CSize -> CErr ErrFriendSendMessage -> IO Word32
-type FriendReadReceiptCb = ToxPtr -> Word32 -> Word32 -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFriendReadReceiptCb :: FriendReadReceiptCb -> IO (FunPtr FriendReadReceiptCb)
-foreign import ccall tox_callback_friend_read_receipt :: ToxPtr -> FunPtr FriendReadReceiptCb -> IO ()
-type FriendRequestCb = ToxPtr -> CString -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFriendRequestCb :: FriendRequestCb -> IO (FunPtr FriendRequestCb)
-foreign import ccall tox_callback_friend_request :: ToxPtr -> FunPtr FriendRequestCb -> IO ()
-type FriendMessageCb = ToxPtr -> Word32 -> CEnum MessageType -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFriendMessageCb :: FriendMessageCb -> IO (FunPtr FriendMessageCb)
-foreign import ccall tox_callback_friend_message :: ToxPtr -> FunPtr FriendMessageCb -> IO ()
-foreign import ccall tox_hash :: CString -> CString -> CSize -> IO Bool
-data FileKind
-    = FileKindData
-    | FileKindAvatar
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack FileKind
-instance Arbitrary FileKind where arbitrary = arbitraryBoundedEnum
-data FileControl
-    = FileControlResume
-    | FileControlPause
-    | FileControlCancel
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack FileControl
-instance Arbitrary FileControl where arbitrary = arbitraryBoundedEnum
-data ErrFileControl
-    = ErrFileControlFriendNotFound
-    | ErrFileControlFriendNotConnected
-    | ErrFileControlNotFound
-    | ErrFileControlNotPaused
-    | ErrFileControlDenied
-    | ErrFileControlAlreadyPaused
-    | ErrFileControlSendq
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFileControl
-instance Arbitrary ErrFileControl where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_file_control :: ToxPtr -> Word32 -> Word32 -> CEnum FileControl -> CErr ErrFileControl -> IO Bool
-type FileRecvControlCb = ToxPtr -> Word32 -> Word32 -> CEnum FileControl -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFileRecvControlCb :: FileRecvControlCb -> IO (FunPtr FileRecvControlCb)
-foreign import ccall tox_callback_file_recv_control :: ToxPtr -> FunPtr FileRecvControlCb -> IO ()
-data ErrFileSeek
-    = ErrFileSeekFriendNotFound
-    | ErrFileSeekFriendNotConnected
-    | ErrFileSeekNotFound
-    | ErrFileSeekDenied
-    | ErrFileSeekInvalidPosition
-    | ErrFileSeekSendq
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFileSeek
-instance Arbitrary ErrFileSeek where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_file_seek :: ToxPtr -> Word32 -> Word32 -> Word64 -> CErr ErrFileSeek -> IO Bool
-data ErrFileGet
-    = ErrFileGetNull
-    | ErrFileGetFriendNotFound
-    | ErrFileGetNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFileGet
-instance Arbitrary ErrFileGet where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_file_get_file_id :: ToxPtr -> Word32 -> Word32 -> CString -> CErr ErrFileGet -> IO Bool
-data ErrFileSend
-    = ErrFileSendNull
-    | ErrFileSendFriendNotFound
-    | ErrFileSendFriendNotConnected
-    | ErrFileSendNameTooLong
-    | ErrFileSendTooMany
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFileSend
-instance Arbitrary ErrFileSend where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_file_send :: ToxPtr -> Word32 -> Word32 -> Word64 -> CString -> CString -> CSize -> CErr ErrFileSend -> IO Word32
-data ErrFileSendChunk
-    = ErrFileSendChunkNull
-    | ErrFileSendChunkFriendNotFound
-    | ErrFileSendChunkFriendNotConnected
-    | ErrFileSendChunkNotFound
-    | ErrFileSendChunkNotTransferring
-    | ErrFileSendChunkInvalidLength
-    | ErrFileSendChunkSendq
-    | ErrFileSendChunkWrongPosition
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFileSendChunk
-instance Arbitrary ErrFileSendChunk where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_file_send_chunk :: ToxPtr -> Word32 -> Word32 -> Word64 -> CString -> CSize -> CErr ErrFileSendChunk -> IO Bool
-type FileChunkRequestCb = ToxPtr -> Word32 -> Word32 -> Word64 -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFileChunkRequestCb :: FileChunkRequestCb -> IO (FunPtr FileChunkRequestCb)
-foreign import ccall tox_callback_file_chunk_request :: ToxPtr -> FunPtr FileChunkRequestCb -> IO ()
-type FileRecvCb = ToxPtr -> Word32 -> Word32 -> Word32 -> Word64 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFileRecvCb :: FileRecvCb -> IO (FunPtr FileRecvCb)
-foreign import ccall tox_callback_file_recv :: ToxPtr -> FunPtr FileRecvCb -> IO ()
-type FileRecvChunkCb = ToxPtr -> Word32 -> Word32 -> Word64 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFileRecvChunkCb :: FileRecvChunkCb -> IO (FunPtr FileRecvChunkCb)
-foreign import ccall tox_callback_file_recv_chunk :: ToxPtr -> FunPtr FileRecvChunkCb -> IO ()
-data ConferenceType
-    = ConferenceTypeText
-    | ConferenceTypeAv
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ConferenceType
-instance Arbitrary ConferenceType where arbitrary = arbitraryBoundedEnum
-type ConferenceInviteCb = ToxPtr -> Word32 -> CEnum ConferenceType -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapConferenceInviteCb :: ConferenceInviteCb -> IO (FunPtr ConferenceInviteCb)
-foreign import ccall tox_callback_conference_invite :: ToxPtr -> FunPtr ConferenceInviteCb -> IO ()
-type ConferenceConnectedCb = ToxPtr -> Word32 -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapConferenceConnectedCb :: ConferenceConnectedCb -> IO (FunPtr ConferenceConnectedCb)
-foreign import ccall tox_callback_conference_connected :: ToxPtr -> FunPtr ConferenceConnectedCb -> IO ()
-type ConferenceMessageCb = ToxPtr -> Word32 -> Word32 -> CEnum MessageType -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapConferenceMessageCb :: ConferenceMessageCb -> IO (FunPtr ConferenceMessageCb)
-foreign import ccall tox_callback_conference_message :: ToxPtr -> FunPtr ConferenceMessageCb -> IO ()
-type ConferenceTitleCb = ToxPtr -> Word32 -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapConferenceTitleCb :: ConferenceTitleCb -> IO (FunPtr ConferenceTitleCb)
-foreign import ccall tox_callback_conference_title :: ToxPtr -> FunPtr ConferenceTitleCb -> IO ()
-type ConferencePeerNameCb = ToxPtr -> Word32 -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapConferencePeerNameCb :: ConferencePeerNameCb -> IO (FunPtr ConferencePeerNameCb)
-foreign import ccall tox_callback_conference_peer_name :: ToxPtr -> FunPtr ConferencePeerNameCb -> IO ()
-type ConferencePeerListChangedCb = ToxPtr -> Word32 -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapConferencePeerListChangedCb :: ConferencePeerListChangedCb -> IO (FunPtr ConferencePeerListChangedCb)
-foreign import ccall tox_callback_conference_peer_list_changed :: ToxPtr -> FunPtr ConferencePeerListChangedCb -> IO ()
-data ErrConferenceNew
-    = ErrConferenceNewInit
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferenceNew
-instance Arbitrary ErrConferenceNew where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_new :: ToxPtr -> CErr ErrConferenceNew -> IO Word32
-data ErrConferenceDelete
-    = ErrConferenceDeleteConferenceNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferenceDelete
-instance Arbitrary ErrConferenceDelete where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_delete :: ToxPtr -> Word32 -> CErr ErrConferenceDelete -> IO Bool
-data ErrConferencePeerQuery
-    = ErrConferencePeerQueryConferenceNotFound
-    | ErrConferencePeerQueryPeerNotFound
-    | ErrConferencePeerQueryNoConnection
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferencePeerQuery
-instance Arbitrary ErrConferencePeerQuery where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_peer_count :: ToxPtr -> Word32 -> CErr ErrConferencePeerQuery -> IO Word32
-foreign import ccall tox_conference_peer_get_name_size :: ToxPtr -> Word32 -> Word32 -> CErr ErrConferencePeerQuery -> IO CSize
-foreign import ccall tox_conference_peer_get_name :: ToxPtr -> Word32 -> Word32 -> CString -> CErr ErrConferencePeerQuery -> IO Bool
-foreign import ccall tox_conference_peer_get_public_key :: ToxPtr -> Word32 -> Word32 -> CString -> CErr ErrConferencePeerQuery -> IO Bool
-foreign import ccall tox_conference_peer_number_is_ours :: ToxPtr -> Word32 -> Word32 -> CErr ErrConferencePeerQuery -> IO Bool
-foreign import ccall tox_conference_offline_peer_count :: ToxPtr -> Word32 -> CErr ErrConferencePeerQuery -> IO Word32
-foreign import ccall tox_conference_offline_peer_get_name_size :: ToxPtr -> Word32 -> Word32 -> CErr ErrConferencePeerQuery -> IO CSize
-foreign import ccall tox_conference_offline_peer_get_name :: ToxPtr -> Word32 -> Word32 -> CString -> CErr ErrConferencePeerQuery -> IO Bool
-foreign import ccall tox_conference_offline_peer_get_public_key :: ToxPtr -> Word32 -> Word32 -> CString -> CErr ErrConferencePeerQuery -> IO Bool
-foreign import ccall tox_conference_offline_peer_get_last_active :: ToxPtr -> Word32 -> Word32 -> CErr ErrConferencePeerQuery -> IO Word64
-data ErrConferenceSetMaxOffline
-    = ErrConferenceSetMaxOfflineConferenceNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferenceSetMaxOffline
-instance Arbitrary ErrConferenceSetMaxOffline where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_set_max_offline :: ToxPtr -> Word32 -> Word32 -> CErr ErrConferenceSetMaxOffline -> IO Bool
-data ErrConferenceInvite
-    = ErrConferenceInviteConferenceNotFound
-    | ErrConferenceInviteFailSend
-    | ErrConferenceInviteNoConnection
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferenceInvite
-instance Arbitrary ErrConferenceInvite where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_invite :: ToxPtr -> Word32 -> Word32 -> CErr ErrConferenceInvite -> IO Bool
-data ErrConferenceJoin
-    = ErrConferenceJoinInvalidLength
-    | ErrConferenceJoinWrongType
-    | ErrConferenceJoinFriendNotFound
-    | ErrConferenceJoinDuplicate
-    | ErrConferenceJoinInitFail
-    | ErrConferenceJoinFailSend
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferenceJoin
-instance Arbitrary ErrConferenceJoin where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_join :: ToxPtr -> Word32 -> CString -> CSize -> CErr ErrConferenceJoin -> IO Word32
-data ErrConferenceSendMessage
-    = ErrConferenceSendMessageConferenceNotFound
-    | ErrConferenceSendMessageTooLong
-    | ErrConferenceSendMessageNoConnection
-    | ErrConferenceSendMessageFailSend
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferenceSendMessage
-instance Arbitrary ErrConferenceSendMessage where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_send_message :: ToxPtr -> Word32 -> CEnum MessageType -> CString -> CSize -> CErr ErrConferenceSendMessage -> IO Bool
-data ErrConferenceTitle
-    = ErrConferenceTitleConferenceNotFound
-    | ErrConferenceTitleInvalidLength
-    | ErrConferenceTitleFailSend
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferenceTitle
-instance Arbitrary ErrConferenceTitle where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_get_title_size :: ToxPtr -> Word32 -> CErr ErrConferenceTitle -> IO CSize
-foreign import ccall tox_conference_get_title :: ToxPtr -> Word32 -> CString -> CErr ErrConferenceTitle -> IO Bool
-foreign import ccall tox_conference_set_title :: ToxPtr -> Word32 -> CString -> CSize -> CErr ErrConferenceTitle -> IO Bool
-foreign import ccall tox_conference_get_chatlist_size :: ToxPtr -> IO CSize
-foreign import ccall tox_conference_get_chatlist :: ToxPtr -> Ptr Word32 -> IO ()
-data ErrConferenceGetType
-    = ErrConferenceGetTypeConferenceNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferenceGetType
-instance Arbitrary ErrConferenceGetType where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_get_type :: ToxPtr -> Word32 -> CErr ErrConferenceGetType -> IO (CEnum ConferenceType)
-foreign import ccall tox_conference_get_id :: ToxPtr -> Word32 -> CString -> IO Bool
-data ErrConferenceById
-    = ErrConferenceByIdNull
-    | ErrConferenceByIdNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferenceById
-instance Arbitrary ErrConferenceById where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_by_id :: ToxPtr -> CString -> CErr ErrConferenceById -> IO Word32
-foreign import ccall tox_conference_get_uid :: ToxPtr -> Word32 -> CString -> IO Bool
-data ErrConferenceByUid
-    = ErrConferenceByUidNull
-    | ErrConferenceByUidNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrConferenceByUid
-instance Arbitrary ErrConferenceByUid where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_conference_by_uid :: ToxPtr -> CString -> CErr ErrConferenceByUid -> IO Word32
-data ErrFriendCustomPacket
-    = ErrFriendCustomPacketNull
-    | ErrFriendCustomPacketFriendNotFound
-    | ErrFriendCustomPacketFriendNotConnected
-    | ErrFriendCustomPacketInvalid
-    | ErrFriendCustomPacketEmpty
-    | ErrFriendCustomPacketTooLong
-    | ErrFriendCustomPacketSendq
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrFriendCustomPacket
-instance Arbitrary ErrFriendCustomPacket where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_friend_send_lossy_packet :: ToxPtr -> Word32 -> CString -> CSize -> CErr ErrFriendCustomPacket -> IO Bool
-foreign import ccall tox_friend_send_lossless_packet :: ToxPtr -> Word32 -> CString -> CSize -> CErr ErrFriendCustomPacket -> IO Bool
-type FriendLossyPacketCb = ToxPtr -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFriendLossyPacketCb :: FriendLossyPacketCb -> IO (FunPtr FriendLossyPacketCb)
-foreign import ccall tox_callback_friend_lossy_packet :: ToxPtr -> FunPtr FriendLossyPacketCb -> IO ()
-type FriendLosslessPacketCb = ToxPtr -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapFriendLosslessPacketCb :: FriendLosslessPacketCb -> IO (FunPtr FriendLosslessPacketCb)
-foreign import ccall tox_callback_friend_lossless_packet :: ToxPtr -> FunPtr FriendLosslessPacketCb -> IO ()
-data ErrGetPort
-    = ErrGetPortNotBound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGetPort
-instance Arbitrary ErrGetPort where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_self_get_dht_id :: ToxPtr -> CString -> IO ()
-foreign import ccall tox_self_get_udp_port :: ToxPtr -> CErr ErrGetPort -> IO Word16
-foreign import ccall tox_self_get_tcp_port :: ToxPtr -> CErr ErrGetPort -> IO Word16
-foreign import ccall tox_group_max_topic_length :: Word32
-foreign import ccall tox_group_max_part_length :: Word32
-foreign import ccall tox_group_max_message_length :: Word32
-foreign import ccall tox_group_max_custom_lossy_packet_length :: Word32
-foreign import ccall tox_group_max_custom_lossless_packet_length :: Word32
-foreign import ccall tox_group_max_group_name_length :: Word32
-foreign import ccall tox_group_max_password_size :: Word32
-foreign import ccall tox_group_chat_id_size :: Word32
-foreign import ccall tox_group_peer_public_key_size :: Word32
-data GroupPrivacyState
-    = GroupPrivacyStatePublic
-    | GroupPrivacyStatePrivate
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack GroupPrivacyState
-instance Arbitrary GroupPrivacyState where arbitrary = arbitraryBoundedEnum
-data GroupTopicLock
-    = GroupTopicLockEnabled
-    | GroupTopicLockDisabled
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack GroupTopicLock
-instance Arbitrary GroupTopicLock where arbitrary = arbitraryBoundedEnum
-data GroupVoiceState
-    = GroupVoiceStateAll
-    | GroupVoiceStateModerator
-    | GroupVoiceStateFounder
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack GroupVoiceState
-instance Arbitrary GroupVoiceState where arbitrary = arbitraryBoundedEnum
-data GroupRole
-    = GroupRoleFounder
-    | GroupRoleModerator
-    | GroupRoleUser
-    | GroupRoleObserver
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack GroupRole
-instance Arbitrary GroupRole where arbitrary = arbitraryBoundedEnum
-data ErrGroupNew
-    = ErrGroupNewTooLong
-    | ErrGroupNewEmpty
-    | ErrGroupNewInit
-    | ErrGroupNewState
-    | ErrGroupNewAnnounce
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupNew
-instance Arbitrary ErrGroupNew where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_new :: ToxPtr -> CEnum GroupPrivacyState -> CString -> CSize -> CString -> CSize -> CErr ErrGroupNew -> IO Word32
-data ErrGroupJoin
-    = ErrGroupJoinInit
-    | ErrGroupJoinBadChatId
-    | ErrGroupJoinEmpty
-    | ErrGroupJoinTooLong
-    | ErrGroupJoinPassword
-    | ErrGroupJoinCore
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupJoin
-instance Arbitrary ErrGroupJoin where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_join :: ToxPtr -> CString -> CString -> CSize -> CString -> CSize -> CErr ErrGroupJoin -> IO Word32
-data ErrGroupIsConnected
-    = ErrGroupIsConnectedGroupNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupIsConnected
-instance Arbitrary ErrGroupIsConnected where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_is_connected :: ToxPtr -> Word32 -> CErr ErrGroupIsConnected -> IO Bool
-data ErrGroupDisconnect
-    = ErrGroupDisconnectGroupNotFound
-    | ErrGroupDisconnectAlreadyDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupDisconnect
-instance Arbitrary ErrGroupDisconnect where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_disconnect :: ToxPtr -> Word32 -> CErr ErrGroupDisconnect -> IO Bool
-data ErrGroupReconnect
-    = ErrGroupReconnectGroupNotFound
-    | ErrGroupReconnectCore
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupReconnect
-instance Arbitrary ErrGroupReconnect where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_reconnect :: ToxPtr -> Word32 -> CErr ErrGroupReconnect -> IO Bool
-data ErrGroupLeave
-    = ErrGroupLeaveGroupNotFound
-    | ErrGroupLeaveTooLong
-    | ErrGroupLeaveFailSend
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupLeave
-instance Arbitrary ErrGroupLeave where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_leave :: ToxPtr -> Word32 -> CString -> CSize -> CErr ErrGroupLeave -> IO Bool
-data ErrGroupSelfQuery
-    = ErrGroupSelfQueryGroupNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSelfQuery
-instance Arbitrary ErrGroupSelfQuery where arbitrary = arbitraryBoundedEnum
-data ErrGroupSelfNameSet
-    = ErrGroupSelfNameSetGroupNotFound
-    | ErrGroupSelfNameSetTooLong
-    | ErrGroupSelfNameSetInvalid
-    | ErrGroupSelfNameSetFailSend
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSelfNameSet
-instance Arbitrary ErrGroupSelfNameSet where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_self_set_name :: ToxPtr -> Word32 -> CString -> CSize -> CErr ErrGroupSelfNameSet -> IO Bool
-foreign import ccall tox_group_self_get_name_size :: ToxPtr -> Word32 -> CErr ErrGroupSelfQuery -> IO CSize
-foreign import ccall tox_group_self_get_name :: ToxPtr -> Word32 -> CString -> CErr ErrGroupSelfQuery -> IO Bool
-data ErrGroupSelfStatusSet
-    = ErrGroupSelfStatusSetGroupNotFound
-    | ErrGroupSelfStatusSetFailSend
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSelfStatusSet
-instance Arbitrary ErrGroupSelfStatusSet where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_self_set_status :: ToxPtr -> Word32 -> CEnum UserStatus -> CErr ErrGroupSelfStatusSet -> IO Bool
-foreign import ccall tox_group_self_get_status :: ToxPtr -> Word32 -> CErr ErrGroupSelfQuery -> IO (CEnum UserStatus)
-foreign import ccall tox_group_self_get_role :: ToxPtr -> Word32 -> CErr ErrGroupSelfQuery -> IO (CEnum GroupRole)
-foreign import ccall tox_group_self_get_peer_id :: ToxPtr -> Word32 -> CErr ErrGroupSelfQuery -> IO Word32
-foreign import ccall tox_group_self_get_public_key :: ToxPtr -> Word32 -> CString -> CErr ErrGroupSelfQuery -> IO Bool
-data ErrGroupPeerQuery
-    = ErrGroupPeerQueryGroupNotFound
-    | ErrGroupPeerQueryPeerNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupPeerQuery
-instance Arbitrary ErrGroupPeerQuery where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_peer_get_name_size :: ToxPtr -> Word32 -> Word32 -> CErr ErrGroupPeerQuery -> IO CSize
-foreign import ccall tox_group_peer_get_name :: ToxPtr -> Word32 -> Word32 -> CString -> CErr ErrGroupPeerQuery -> IO Bool
-foreign import ccall tox_group_peer_get_status :: ToxPtr -> Word32 -> Word32 -> CErr ErrGroupPeerQuery -> IO (CEnum UserStatus)
-foreign import ccall tox_group_peer_get_role :: ToxPtr -> Word32 -> Word32 -> CErr ErrGroupPeerQuery -> IO (CEnum GroupRole)
-foreign import ccall tox_group_peer_get_connection_status :: ToxPtr -> Word32 -> Word32 -> CErr ErrGroupPeerQuery -> IO (CEnum Connection)
-foreign import ccall tox_group_peer_get_public_key :: ToxPtr -> Word32 -> Word32 -> CString -> CErr ErrGroupPeerQuery -> IO Bool
-type GroupPeerNameCb = ToxPtr -> Word32 -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupPeerNameCb :: GroupPeerNameCb -> IO (FunPtr GroupPeerNameCb)
-foreign import ccall tox_callback_group_peer_name :: ToxPtr -> FunPtr GroupPeerNameCb -> IO ()
-type GroupPeerStatusCb = ToxPtr -> Word32 -> Word32 -> CEnum UserStatus -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupPeerStatusCb :: GroupPeerStatusCb -> IO (FunPtr GroupPeerStatusCb)
-foreign import ccall tox_callback_group_peer_status :: ToxPtr -> FunPtr GroupPeerStatusCb -> IO ()
-data ErrGroupStateQueries
-    = ErrGroupStateQueriesGroupNotFound
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupStateQueries
-instance Arbitrary ErrGroupStateQueries where arbitrary = arbitraryBoundedEnum
-data ErrGroupTopicSet
-    = ErrGroupTopicSetGroupNotFound
-    | ErrGroupTopicSetTooLong
-    | ErrGroupTopicSetPermissions
-    | ErrGroupTopicSetFailCreate
-    | ErrGroupTopicSetFailSend
-    | ErrGroupTopicSetDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupTopicSet
-instance Arbitrary ErrGroupTopicSet where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_set_topic :: ToxPtr -> Word32 -> CString -> CSize -> CErr ErrGroupTopicSet -> IO Bool
-foreign import ccall tox_group_get_topic_size :: ToxPtr -> Word32 -> CErr ErrGroupStateQueries -> IO CSize
-foreign import ccall tox_group_get_topic :: ToxPtr -> Word32 -> CString -> CErr ErrGroupStateQueries -> IO Bool
-type GroupTopicCb = ToxPtr -> Word32 -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupTopicCb :: GroupTopicCb -> IO (FunPtr GroupTopicCb)
-foreign import ccall tox_callback_group_topic :: ToxPtr -> FunPtr GroupTopicCb -> IO ()
-foreign import ccall tox_group_get_name_size :: ToxPtr -> Word32 -> CErr ErrGroupStateQueries -> IO CSize
-foreign import ccall tox_group_get_name :: ToxPtr -> Word32 -> CString -> CErr ErrGroupStateQueries -> IO Bool
-foreign import ccall tox_group_get_chat_id :: ToxPtr -> Word32 -> CString -> CErr ErrGroupStateQueries -> IO Bool
-foreign import ccall tox_group_get_number_groups :: ToxPtr -> IO Word32
-foreign import ccall tox_group_get_privacy_state :: ToxPtr -> Word32 -> CErr ErrGroupStateQueries -> IO (CEnum GroupPrivacyState)
-type GroupPrivacyStateCb = ToxPtr -> Word32 -> CEnum GroupPrivacyState -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupPrivacyStateCb :: GroupPrivacyStateCb -> IO (FunPtr GroupPrivacyStateCb)
-foreign import ccall tox_callback_group_privacy_state :: ToxPtr -> FunPtr GroupPrivacyStateCb -> IO ()
-foreign import ccall tox_group_get_voice_state :: ToxPtr -> Word32 -> CErr ErrGroupStateQueries -> IO (CEnum GroupVoiceState)
-type GroupVoiceStateCb = ToxPtr -> Word32 -> CEnum GroupVoiceState -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupVoiceStateCb :: GroupVoiceStateCb -> IO (FunPtr GroupVoiceStateCb)
-foreign import ccall tox_callback_group_voice_state :: ToxPtr -> FunPtr GroupVoiceStateCb -> IO ()
-foreign import ccall tox_group_get_topic_lock :: ToxPtr -> Word32 -> CErr ErrGroupStateQueries -> IO (CEnum GroupTopicLock)
-type GroupTopicLockCb = ToxPtr -> Word32 -> CEnum GroupTopicLock -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupTopicLockCb :: GroupTopicLockCb -> IO (FunPtr GroupTopicLockCb)
-foreign import ccall tox_callback_group_topic_lock :: ToxPtr -> FunPtr GroupTopicLockCb -> IO ()
-foreign import ccall tox_group_get_peer_limit :: ToxPtr -> Word32 -> CErr ErrGroupStateQueries -> IO Word16
-type GroupPeerLimitCb = ToxPtr -> Word32 -> Word32 -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupPeerLimitCb :: GroupPeerLimitCb -> IO (FunPtr GroupPeerLimitCb)
-foreign import ccall tox_callback_group_peer_limit :: ToxPtr -> FunPtr GroupPeerLimitCb -> IO ()
-foreign import ccall tox_group_get_password_size :: ToxPtr -> Word32 -> CErr ErrGroupStateQueries -> IO CSize
-foreign import ccall tox_group_get_password :: ToxPtr -> Word32 -> CString -> CErr ErrGroupStateQueries -> IO Bool
-type GroupPasswordCb = ToxPtr -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupPasswordCb :: GroupPasswordCb -> IO (FunPtr GroupPasswordCb)
-foreign import ccall tox_callback_group_password :: ToxPtr -> FunPtr GroupPasswordCb -> IO ()
-data ErrGroupSendMessage
-    = ErrGroupSendMessageGroupNotFound
-    | ErrGroupSendMessageTooLong
-    | ErrGroupSendMessageEmpty
-    | ErrGroupSendMessageBadType
-    | ErrGroupSendMessagePermissions
-    | ErrGroupSendMessageFailSend
-    | ErrGroupSendMessageDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSendMessage
-instance Arbitrary ErrGroupSendMessage where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_send_message :: ToxPtr -> Word32 -> CEnum MessageType -> CString -> CSize -> Ptr Word32 -> CErr ErrGroupSendMessage -> IO Bool
-data ErrGroupSendPrivateMessage
-    = ErrGroupSendPrivateMessageGroupNotFound
-    | ErrGroupSendPrivateMessagePeerNotFound
-    | ErrGroupSendPrivateMessageTooLong
-    | ErrGroupSendPrivateMessageEmpty
-    | ErrGroupSendPrivateMessagePermissions
-    | ErrGroupSendPrivateMessageFailSend
-    | ErrGroupSendPrivateMessageDisconnected
-    | ErrGroupSendPrivateMessageBadType
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSendPrivateMessage
-instance Arbitrary ErrGroupSendPrivateMessage where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_send_private_message :: ToxPtr -> Word32 -> Word32 -> CEnum MessageType -> CString -> CSize -> CErr ErrGroupSendPrivateMessage -> IO Bool
-data ErrGroupSendCustomPacket
-    = ErrGroupSendCustomPacketGroupNotFound
-    | ErrGroupSendCustomPacketTooLong
-    | ErrGroupSendCustomPacketEmpty
-    | ErrGroupSendCustomPacketPermissions
-    | ErrGroupSendCustomPacketDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSendCustomPacket
-instance Arbitrary ErrGroupSendCustomPacket where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_send_custom_packet :: ToxPtr -> Word32 -> Bool -> CString -> CSize -> CErr ErrGroupSendCustomPacket -> IO Bool
-data ErrGroupSendCustomPrivatePacket
-    = ErrGroupSendCustomPrivatePacketGroupNotFound
-    | ErrGroupSendCustomPrivatePacketTooLong
-    | ErrGroupSendCustomPrivatePacketEmpty
-    | ErrGroupSendCustomPrivatePacketPeerNotFound
-    | ErrGroupSendCustomPrivatePacketPermissions
-    | ErrGroupSendCustomPrivatePacketFailSend
-    | ErrGroupSendCustomPrivatePacketDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSendCustomPrivatePacket
-instance Arbitrary ErrGroupSendCustomPrivatePacket where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_send_custom_private_packet :: ToxPtr -> Word32 -> Word32 -> Bool -> CString -> CSize -> CErr ErrGroupSendCustomPrivatePacket -> IO Bool
-type GroupMessageCb = ToxPtr -> Word32 -> Word32 -> CEnum MessageType -> CString -> CSize -> Word32 -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupMessageCb :: GroupMessageCb -> IO (FunPtr GroupMessageCb)
-foreign import ccall tox_callback_group_message :: ToxPtr -> FunPtr GroupMessageCb -> IO ()
-type GroupPrivateMessageCb = ToxPtr -> Word32 -> Word32 -> CEnum MessageType -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupPrivateMessageCb :: GroupPrivateMessageCb -> IO (FunPtr GroupPrivateMessageCb)
-foreign import ccall tox_callback_group_private_message :: ToxPtr -> FunPtr GroupPrivateMessageCb -> IO ()
-type GroupCustomPacketCb = ToxPtr -> Word32 -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupCustomPacketCb :: GroupCustomPacketCb -> IO (FunPtr GroupCustomPacketCb)
-foreign import ccall tox_callback_group_custom_packet :: ToxPtr -> FunPtr GroupCustomPacketCb -> IO ()
-type GroupCustomPrivatePacketCb = ToxPtr -> Word32 -> Word32 -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupCustomPrivatePacketCb :: GroupCustomPrivatePacketCb -> IO (FunPtr GroupCustomPrivatePacketCb)
-foreign import ccall tox_callback_group_custom_private_packet :: ToxPtr -> FunPtr GroupCustomPrivatePacketCb -> IO ()
-data ErrGroupInviteFriend
-    = ErrGroupInviteFriendGroupNotFound
-    | ErrGroupInviteFriendFriendNotFound
-    | ErrGroupInviteFriendInviteFail
-    | ErrGroupInviteFriendFailSend
-    | ErrGroupInviteFriendDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupInviteFriend
-instance Arbitrary ErrGroupInviteFriend where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_invite_friend :: ToxPtr -> Word32 -> Word32 -> CErr ErrGroupInviteFriend -> IO Bool
-data ErrGroupInviteAccept
-    = ErrGroupInviteAcceptBadInvite
-    | ErrGroupInviteAcceptInitFailed
-    | ErrGroupInviteAcceptTooLong
-    | ErrGroupInviteAcceptEmpty
-    | ErrGroupInviteAcceptPassword
-    | ErrGroupInviteAcceptCore
-    | ErrGroupInviteAcceptFailSend
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupInviteAccept
-instance Arbitrary ErrGroupInviteAccept where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_invite_accept :: ToxPtr -> Word32 -> CString -> CSize -> CString -> CSize -> CString -> CSize -> CErr ErrGroupInviteAccept -> IO Word32
-type GroupInviteCb = ToxPtr -> Word32 -> CString -> CSize -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupInviteCb :: GroupInviteCb -> IO (FunPtr GroupInviteCb)
-foreign import ccall tox_callback_group_invite :: ToxPtr -> FunPtr GroupInviteCb -> IO ()
-type GroupPeerJoinCb = ToxPtr -> Word32 -> Word32 -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupPeerJoinCb :: GroupPeerJoinCb -> IO (FunPtr GroupPeerJoinCb)
-foreign import ccall tox_callback_group_peer_join :: ToxPtr -> FunPtr GroupPeerJoinCb -> IO ()
-data GroupExitType
-    = GroupExitTypeQuit
-    | GroupExitTypeTimeout
-    | GroupExitTypeDisconnected
-    | GroupExitTypeSelfDisconnected
-    | GroupExitTypeKick
-    | GroupExitTypeSyncError
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack GroupExitType
-instance Arbitrary GroupExitType where arbitrary = arbitraryBoundedEnum
-type GroupPeerExitCb = ToxPtr -> Word32 -> Word32 -> CEnum GroupExitType -> CString -> CSize -> CString -> CSize -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupPeerExitCb :: GroupPeerExitCb -> IO (FunPtr GroupPeerExitCb)
-foreign import ccall tox_callback_group_peer_exit :: ToxPtr -> FunPtr GroupPeerExitCb -> IO ()
-type GroupSelfJoinCb = ToxPtr -> Word32 -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupSelfJoinCb :: GroupSelfJoinCb -> IO (FunPtr GroupSelfJoinCb)
-foreign import ccall tox_callback_group_self_join :: ToxPtr -> FunPtr GroupSelfJoinCb -> IO ()
-data GroupJoinFail
-    = GroupJoinFailPeerLimit
-    | GroupJoinFailInvalidPassword
-    | GroupJoinFailUnknown
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack GroupJoinFail
-instance Arbitrary GroupJoinFail where arbitrary = arbitraryBoundedEnum
-type GroupJoinFailCb = ToxPtr -> Word32 -> CEnum GroupJoinFail -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupJoinFailCb :: GroupJoinFailCb -> IO (FunPtr GroupJoinFailCb)
-foreign import ccall tox_callback_group_join_fail :: ToxPtr -> FunPtr GroupJoinFailCb -> IO ()
-data ErrGroupSetPassword
-    = ErrGroupSetPasswordGroupNotFound
-    | ErrGroupSetPasswordPermissions
-    | ErrGroupSetPasswordTooLong
-    | ErrGroupSetPasswordFailSend
-    | ErrGroupSetPasswordMalloc
-    | ErrGroupSetPasswordDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSetPassword
-instance Arbitrary ErrGroupSetPassword where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_set_password :: ToxPtr -> Word32 -> CString -> CSize -> CErr ErrGroupSetPassword -> IO Bool
-data ErrGroupSetTopicLock
-    = ErrGroupSetTopicLockGroupNotFound
-    | ErrGroupSetTopicLockInvalid
-    | ErrGroupSetTopicLockPermissions
-    | ErrGroupSetTopicLockFailSet
-    | ErrGroupSetTopicLockFailSend
-    | ErrGroupSetTopicLockDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSetTopicLock
-instance Arbitrary ErrGroupSetTopicLock where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_set_topic_lock :: ToxPtr -> Word32 -> CEnum GroupTopicLock -> CErr ErrGroupSetTopicLock -> IO Bool
-data ErrGroupSetVoiceState
-    = ErrGroupSetVoiceStateGroupNotFound
-    | ErrGroupSetVoiceStatePermissions
-    | ErrGroupSetVoiceStateFailSet
-    | ErrGroupSetVoiceStateFailSend
-    | ErrGroupSetVoiceStateDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSetVoiceState
-instance Arbitrary ErrGroupSetVoiceState where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_set_voice_state :: ToxPtr -> Word32 -> CEnum GroupVoiceState -> CErr ErrGroupSetVoiceState -> IO Bool
-data ErrGroupSetPrivacyState
-    = ErrGroupSetPrivacyStateGroupNotFound
-    | ErrGroupSetPrivacyStatePermissions
-    | ErrGroupSetPrivacyStateFailSet
-    | ErrGroupSetPrivacyStateFailSend
-    | ErrGroupSetPrivacyStateDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSetPrivacyState
-instance Arbitrary ErrGroupSetPrivacyState where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_set_privacy_state :: ToxPtr -> Word32 -> CEnum GroupPrivacyState -> CErr ErrGroupSetPrivacyState -> IO Bool
-data ErrGroupSetPeerLimit
-    = ErrGroupSetPeerLimitGroupNotFound
-    | ErrGroupSetPeerLimitPermissions
-    | ErrGroupSetPeerLimitFailSet
-    | ErrGroupSetPeerLimitFailSend
-    | ErrGroupSetPeerLimitDisconnected
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSetPeerLimit
-instance Arbitrary ErrGroupSetPeerLimit where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_set_peer_limit :: ToxPtr -> Word32 -> Word16 -> CErr ErrGroupSetPeerLimit -> IO Bool
-data ErrGroupSetIgnore
-    = ErrGroupSetIgnoreGroupNotFound
-    | ErrGroupSetIgnorePeerNotFound
-    | ErrGroupSetIgnoreSelf
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSetIgnore
-instance Arbitrary ErrGroupSetIgnore where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_set_ignore :: ToxPtr -> Word32 -> Word32 -> Bool -> CErr ErrGroupSetIgnore -> IO Bool
-data ErrGroupSetRole
-    = ErrGroupSetRoleGroupNotFound
-    | ErrGroupSetRolePeerNotFound
-    | ErrGroupSetRolePermissions
-    | ErrGroupSetRoleAssignment
-    | ErrGroupSetRoleFailAction
-    | ErrGroupSetRoleSelf
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupSetRole
-instance Arbitrary ErrGroupSetRole where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_set_role :: ToxPtr -> Word32 -> Word32 -> CEnum GroupRole -> CErr ErrGroupSetRole -> IO Bool
-data ErrGroupKickPeer
-    = ErrGroupKickPeerGroupNotFound
-    | ErrGroupKickPeerPeerNotFound
-    | ErrGroupKickPeerPermissions
-    | ErrGroupKickPeerFailAction
-    | ErrGroupKickPeerFailSend
-    | ErrGroupKickPeerSelf
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack ErrGroupKickPeer
-instance Arbitrary ErrGroupKickPeer where arbitrary = arbitraryBoundedEnum
-foreign import ccall tox_group_kick_peer :: ToxPtr -> Word32 -> Word32 -> CErr ErrGroupKickPeer -> IO Bool
-data GroupModEvent
-    = GroupModEventKick
-    | GroupModEventObserver
-    | GroupModEventUser
-    | GroupModEventModerator
-    deriving (Eq, Ord, Enum, Bounded, Read, Show, Generic)
-instance MessagePack GroupModEvent
-instance Arbitrary GroupModEvent where arbitrary = arbitraryBoundedEnum
-type GroupModerationCb = ToxPtr -> Word32 -> Word32 -> Word32 -> CEnum GroupModEvent -> Ptr () -> IO ()
-foreign import ccall "wrapper" wrapGroupModerationCb :: GroupModerationCb -> IO (FunPtr GroupModerationCb)
-foreign import ccall tox_callback_group_moderation :: ToxPtr -> FunPtr GroupModerationCb -> IO ()
+foreign import capi "tox/tox.h tox_conference_id_size" tox_conference_id_size
+    :: Word32
+foreign import capi "tox/tox.h tox_conference_type_to_string" tox_conference_type_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_conference_new" tox_conference_new
+    :: ToxPtr -> Ptr CErrConferenceNew -> IO Word32
+foreign import capi "tox/tox.h tox_conference_delete" tox_conference_delete
+    :: ToxPtr -> Word32 -> Ptr CErrConferenceDelete -> IO CBool
+foreign import capi "tox/tox.h tox_conference_peer_count" tox_conference_peer_count
+    :: ToxPtr -> Word32 -> Ptr CErrConferencePeerQuery -> IO Word32
+foreign import capi "tox/tox.h tox_conference_offline_peer_count" tox_conference_offline_peer_count
+    :: ToxPtr -> Word32 -> Ptr CErrConferencePeerQuery -> IO Word32
+foreign import capi "tox/tox.h tox_conference_set_max_offline" tox_conference_set_max_offline
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrConferenceSetMaxOffline -> IO CBool
+foreign import capi "tox/tox.h tox_conference_invite" tox_conference_invite
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrConferenceInvite -> IO CBool
+foreign import capi "tox/tox.h tox_conference_join" tox_conference_join
+    :: ToxPtr
+    -> Word32
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrConferenceJoin
+    -> IO Word32
+foreign import capi "tox/tox.h tox_conference_send_message" tox_conference_send_message
+    :: ToxPtr
+    -> Word32
+    -> CInt
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrConferenceSendMessage
+    -> IO CBool
+foreign import capi "tox/tox.h tox_conference_get_title_size" tox_conference_get_title_size
+    :: ToxPtr -> Word32 -> Ptr CErrConferenceTitle -> IO CSize
+foreign import capi "tox/tox.h tox_conference_get_title" tox_conference_get_title
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrConferenceTitle -> IO CBool
+foreign import capi "tox/tox.h tox_conference_set_title" tox_conference_set_title
+    :: ToxPtr
+    -> Word32
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrConferenceTitle
+    -> IO CBool
+foreign import capi "tox/tox.h tox_conference_get_type" tox_conference_get_type
+    :: ToxPtr -> Word32 -> Ptr CErrConferenceGetType -> IO CInt
+foreign import capi "tox/tox.h tox_conference_get_id" tox_conference_get_id
+    :: ToxPtr -> Word32 -> Ptr Word8 -> IO CBool
+foreign import capi "tox/tox.h tox_conference_by_id" tox_conference_by_id
+    :: ToxPtr -> Ptr Word8 -> Ptr CErrConferenceById -> IO Word32
+foreign import capi "tox/tox.h tox_conference_offline_peer_get_name_size" tox_conference_offline_peer_get_name_size
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrConferencePeerQuery -> IO CSize
+foreign import capi "tox/tox.h tox_conference_offline_peer_get_name" tox_conference_offline_peer_get_name
+    :: ToxPtr
+    -> Word32
+    -> Word32
+    -> Ptr Word8
+    -> Ptr CErrConferencePeerQuery
+    -> IO CBool
+foreign import capi "tox/tox.h tox_conference_offline_peer_get_public_key" tox_conference_offline_peer_get_public_key
+    :: ToxPtr
+    -> Word32
+    -> Word32
+    -> Ptr Word8
+    -> Ptr CErrConferencePeerQuery
+    -> IO CBool
+foreign import capi "tox/tox.h tox_conference_offline_peer_get_last_active" tox_conference_offline_peer_get_last_active
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrConferencePeerQuery -> IO Word64
+foreign import capi "tox/tox.h tox_conference_peer_get_name_size" tox_conference_peer_get_name_size
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrConferencePeerQuery -> IO CSize
+foreign import capi "tox/tox.h tox_conference_peer_get_name" tox_conference_peer_get_name
+    :: ToxPtr
+    -> Word32
+    -> Word32
+    -> Ptr Word8
+    -> Ptr CErrConferencePeerQuery
+    -> IO CBool
+foreign import capi "tox/tox.h tox_conference_peer_get_public_key" tox_conference_peer_get_public_key
+    :: ToxPtr
+    -> Word32
+    -> Word32
+    -> Ptr Word8
+    -> Ptr CErrConferencePeerQuery
+    -> IO CBool
+foreign import capi "tox/tox.h tox_conference_peer_number_is_ours" tox_conference_peer_number_is_ours
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrConferencePeerQuery -> IO CBool
+foreign import capi "tox/tox.h tox_file_id_length" tox_file_id_length :: Word32
+foreign import capi "tox/tox.h tox_file_control_to_string" tox_file_control_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_file_control" tox_file_control
+    :: ToxPtr -> Word32 -> Word32 -> CInt -> Ptr CErrFileControl -> IO CBool
+foreign import capi "tox/tox.h tox_file_seek" tox_file_seek
+    :: ToxPtr -> Word32 -> Word32 -> Word64 -> Ptr CErrFileSeek -> IO CBool
+foreign import capi "tox/tox.h tox_file_get_file_id" tox_file_get_file_id
+    :: ToxPtr -> Word32 -> Word32 -> Ptr Word8 -> Ptr CErrFileGet -> IO CBool
+foreign import capi "tox/tox.h tox_file_by_id" tox_file_by_id
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrFileById -> IO Word32
+foreign import capi "tox/tox.h tox_file_send" tox_file_send
+    :: ToxPtr
+    -> Word32
+    -> Word32
+    -> Word64
+    -> Ptr Word8
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrFileSend
+    -> IO Word32
+foreign import capi "tox/tox.h tox_file_send_chunk" tox_file_send_chunk
+    :: ToxPtr
+    -> Word32
+    -> Word32
+    -> Word64
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrFileSendChunk
+    -> IO CBool
+foreign import capi "tox/tox.h tox_friend_add" tox_friend_add
+    :: ToxPtr
+    -> Ptr Word8
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrFriendAdd
+    -> IO Word32
+foreign import capi "tox/tox.h tox_friend_add_norequest" tox_friend_add_norequest
+    :: ToxPtr -> Ptr Word8 -> Ptr CErrFriendAdd -> IO Word32
+foreign import capi "tox/tox.h tox_friend_delete" tox_friend_delete
+    :: ToxPtr -> Word32 -> Ptr CErrFriendDelete -> IO CBool
+foreign import capi "tox/tox.h tox_friend_by_public_key" tox_friend_by_public_key
+    :: ToxPtr -> Ptr Word8 -> Ptr CErrFriendByPublicKey -> IO Word32
+foreign import capi "tox/tox.h tox_friend_exists" tox_friend_exists
+    :: ToxPtr -> Word32 -> IO CBool
+foreign import capi "tox/tox.h tox_friend_get_public_key" tox_friend_get_public_key
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrFriendGetPublicKey -> IO CBool
+foreign import capi "tox/tox.h tox_friend_get_last_online" tox_friend_get_last_online
+    :: ToxPtr -> Word32 -> Ptr CErrFriendGetLastOnline -> IO Word64
+foreign import capi "tox/tox.h tox_friend_get_name_size" tox_friend_get_name_size
+    :: ToxPtr -> Word32 -> Ptr CErrFriendQuery -> IO CSize
+foreign import capi "tox/tox.h tox_friend_get_name" tox_friend_get_name
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrFriendQuery -> IO CBool
+foreign import capi "tox/tox.h tox_friend_get_status_message_size" tox_friend_get_status_message_size
+    :: ToxPtr -> Word32 -> Ptr CErrFriendQuery -> IO CSize
+foreign import capi "tox/tox.h tox_friend_get_status_message" tox_friend_get_status_message
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrFriendQuery -> IO CBool
+foreign import capi "tox/tox.h tox_friend_get_status" tox_friend_get_status
+    :: ToxPtr -> Word32 -> Ptr CErrFriendQuery -> IO CInt
+foreign import capi "tox/tox.h tox_friend_get_connection_status" tox_friend_get_connection_status
+    :: ToxPtr -> Word32 -> Ptr CErrFriendQuery -> IO CInt
+foreign import capi "tox/tox.h tox_friend_get_typing" tox_friend_get_typing
+    :: ToxPtr -> Word32 -> Ptr CErrFriendQuery -> IO CBool
+foreign import capi "tox/tox.h tox_self_set_typing" tox_self_set_typing
+    :: ToxPtr -> Word32 -> CBool -> Ptr CErrSetTyping -> IO CBool
+foreign import capi "tox/tox.h tox_friend_send_message" tox_friend_send_message
+    :: ToxPtr
+    -> Word32
+    -> CInt
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrFriendSendMessage
+    -> IO Word32
+foreign import capi "tox/tox.h tox_friend_send_lossy_packet" tox_friend_send_lossy_packet
+    :: ToxPtr
+    -> Word32
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrFriendCustomPacket
+    -> IO CBool
+foreign import capi "tox/tox.h tox_friend_send_lossless_packet" tox_friend_send_lossless_packet
+    :: ToxPtr
+    -> Word32
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrFriendCustomPacket
+    -> IO CBool
+foreign import capi "tox/tox.h tox_group_max_topic_length" tox_group_max_topic_length
+    :: Word32
+foreign import capi "tox/tox.h tox_group_max_part_length" tox_group_max_part_length
+    :: Word32
+foreign import capi "tox/tox.h tox_group_max_message_length" tox_group_max_message_length
+    :: Word32
+foreign import capi "tox/tox.h tox_group_max_custom_lossy_packet_length" tox_group_max_custom_lossy_packet_length
+    :: Word32
+foreign import capi "tox/tox.h tox_group_max_custom_lossless_packet_length" tox_group_max_custom_lossless_packet_length
+    :: Word32
+foreign import capi "tox/tox.h tox_group_max_group_name_length" tox_group_max_group_name_length
+    :: Word32
+foreign import capi "tox/tox.h tox_group_max_password_size" tox_group_max_password_size
+    :: Word32
+foreign import capi "tox/tox.h tox_group_chat_id_size" tox_group_chat_id_size
+    :: Word32
+foreign import capi "tox/tox.h tox_group_privacy_state_to_string" tox_group_privacy_state_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_group_topic_lock_to_string" tox_group_topic_lock_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_group_voice_state_to_string" tox_group_voice_state_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_group_role_to_string" tox_group_role_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_group_new" tox_group_new
+    :: ToxPtr
+    -> CInt
+    -> Ptr Word8
+    -> CSize
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrGroupNew
+    -> IO Word32
+foreign import capi "tox/tox.h tox_group_join" tox_group_join
+    :: ToxPtr
+    -> Ptr Word8
+    -> Ptr Word8
+    -> CSize
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrGroupJoin
+    -> IO Word32
+foreign import capi "tox/tox.h tox_group_is_connected" tox_group_is_connected
+    :: ToxPtr -> Word32 -> Ptr CErrGroupIsConnected -> IO CBool
+foreign import capi "tox/tox.h tox_group_disconnect" tox_group_disconnect
+    :: ToxPtr -> Word32 -> Ptr CErrGroupDisconnect -> IO CBool
+foreign import capi "tox/tox.h tox_group_leave" tox_group_leave
+    :: ToxPtr -> Word32 -> Ptr Word8 -> CSize -> Ptr CErrGroupLeave -> IO CBool
+foreign import capi "tox/tox.h tox_group_self_set_name" tox_group_self_set_name
+    :: ToxPtr
+    -> Word32
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrGroupSelfNameSet
+    -> IO CBool
+foreign import capi "tox/tox.h tox_group_self_get_name_size" tox_group_self_get_name_size
+    :: ToxPtr -> Word32 -> Ptr CErrGroupSelfQuery -> IO CSize
+foreign import capi "tox/tox.h tox_group_self_get_name" tox_group_self_get_name
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrGroupSelfQuery -> IO CBool
+foreign import capi "tox/tox.h tox_group_self_set_status" tox_group_self_set_status
+    :: ToxPtr -> Word32 -> CInt -> Ptr CErrGroupSelfStatusSet -> IO CBool
+foreign import capi "tox/tox.h tox_group_self_get_status" tox_group_self_get_status
+    :: ToxPtr -> Word32 -> Ptr CErrGroupSelfQuery -> IO CInt
+foreign import capi "tox/tox.h tox_group_self_get_role" tox_group_self_get_role
+    :: ToxPtr -> Word32 -> Ptr CErrGroupSelfQuery -> IO CInt
+foreign import capi "tox/tox.h tox_group_self_get_peer_id" tox_group_self_get_peer_id
+    :: ToxPtr -> Word32 -> Ptr CErrGroupSelfQuery -> IO Word32
+foreign import capi "tox/tox.h tox_group_self_get_public_key" tox_group_self_get_public_key
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrGroupSelfQuery -> IO CBool
+foreign import capi "tox/tox.h tox_group_set_topic" tox_group_set_topic
+    :: ToxPtr
+    -> Word32
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrGroupTopicSet
+    -> IO CBool
+foreign import capi "tox/tox.h tox_group_get_topic_size" tox_group_get_topic_size
+    :: ToxPtr -> Word32 -> Ptr CErrGroupStateQuery -> IO CSize
+foreign import capi "tox/tox.h tox_group_get_topic" tox_group_get_topic
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrGroupStateQuery -> IO CBool
+foreign import capi "tox/tox.h tox_group_get_name_size" tox_group_get_name_size
+    :: ToxPtr -> Word32 -> Ptr CErrGroupStateQuery -> IO CSize
+foreign import capi "tox/tox.h tox_group_get_name" tox_group_get_name
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrGroupStateQuery -> IO CBool
+foreign import capi "tox/tox.h tox_group_get_chat_id" tox_group_get_chat_id
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrGroupStateQuery -> IO CBool
+foreign import capi "tox/tox.h tox_group_by_id" tox_group_by_id
+    :: ToxPtr -> Ptr Word8 -> Ptr CErrGroupById -> IO Word32
+foreign import capi "tox/tox.h tox_group_get_privacy_state" tox_group_get_privacy_state
+    :: ToxPtr -> Word32 -> Ptr CErrGroupStateQuery -> IO CInt
+foreign import capi "tox/tox.h tox_group_get_voice_state" tox_group_get_voice_state
+    :: ToxPtr -> Word32 -> Ptr CErrGroupStateQuery -> IO CInt
+foreign import capi "tox/tox.h tox_group_get_topic_lock" tox_group_get_topic_lock
+    :: ToxPtr -> Word32 -> Ptr CErrGroupStateQuery -> IO CInt
+foreign import capi "tox/tox.h tox_group_get_peer_limit" tox_group_get_peer_limit
+    :: ToxPtr -> Word32 -> Ptr CErrGroupStateQuery -> IO Word16
+foreign import capi "tox/tox.h tox_group_get_password_size" tox_group_get_password_size
+    :: ToxPtr -> Word32 -> Ptr CErrGroupStateQuery -> IO CSize
+foreign import capi "tox/tox.h tox_group_get_password" tox_group_get_password
+    :: ToxPtr -> Word32 -> Ptr Word8 -> Ptr CErrGroupStateQuery -> IO CBool
+foreign import capi "tox/tox.h tox_group_send_message" tox_group_send_message
+    :: ToxPtr
+    -> Word32
+    -> CInt
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrGroupSendMessage
+    -> IO Word32
+foreign import capi "tox/tox.h tox_group_send_private_message" tox_group_send_private_message
+    :: ToxPtr
+    -> Word32
+    -> Word32
+    -> CInt
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrGroupSendPrivateMessage
+    -> IO Word32
+foreign import capi "tox/tox.h tox_group_send_custom_packet" tox_group_send_custom_packet
+    :: ToxPtr
+    -> Word32
+    -> CBool
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrGroupSendCustomPacket
+    -> IO CBool
+foreign import capi "tox/tox.h tox_group_send_custom_private_packet" tox_group_send_custom_private_packet
+    :: ToxPtr
+    -> Word32
+    -> Word32
+    -> CBool
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrGroupSendCustomPrivatePacket
+    -> IO CBool
+foreign import capi "tox/tox.h tox_group_invite_friend" tox_group_invite_friend
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrGroupInviteFriend -> IO CBool
+foreign import capi "tox/tox.h tox_group_invite_accept" tox_group_invite_accept
+    :: ToxPtr
+    -> Word32
+    -> Ptr Word8
+    -> CSize
+    -> Ptr Word8
+    -> CSize
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrGroupInviteAccept
+    -> IO Word32
+foreign import capi "tox/tox.h tox_group_exit_type_to_string" tox_group_exit_type_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_group_join_fail_to_string" tox_group_join_fail_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_group_set_password" tox_group_set_password
+    :: ToxPtr
+    -> Word32
+    -> Ptr Word8
+    -> CSize
+    -> Ptr CErrGroupSetPassword
+    -> IO CBool
+foreign import capi "tox/tox.h tox_group_set_topic_lock" tox_group_set_topic_lock
+    :: ToxPtr -> Word32 -> CInt -> Ptr CErrGroupSetTopicLock -> IO CBool
+foreign import capi "tox/tox.h tox_group_set_voice_state" tox_group_set_voice_state
+    :: ToxPtr -> Word32 -> CInt -> Ptr CErrGroupSetVoiceState -> IO CBool
+foreign import capi "tox/tox.h tox_group_set_privacy_state" tox_group_set_privacy_state
+    :: ToxPtr -> Word32 -> CInt -> Ptr CErrGroupSetPrivacyState -> IO CBool
+foreign import capi "tox/tox.h tox_group_set_peer_limit" tox_group_set_peer_limit
+    :: ToxPtr -> Word32 -> Word16 -> Ptr CErrGroupSetPeerLimit -> IO CBool
+foreign import capi "tox/tox.h tox_group_set_ignore" tox_group_set_ignore
+    :: ToxPtr -> Word32 -> Word32 -> CBool -> Ptr CErrGroupSetIgnore -> IO CBool
+foreign import capi "tox/tox.h tox_group_set_role" tox_group_set_role
+    :: ToxPtr -> Word32 -> Word32 -> CInt -> Ptr CErrGroupSetRole -> IO CBool
+foreign import capi "tox/tox.h tox_group_kick_peer" tox_group_kick_peer
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrGroupKickPeer -> IO CBool
+foreign import capi "tox/tox.h tox_group_mod_event_to_string" tox_group_mod_event_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_group_peer_public_key_size" tox_group_peer_public_key_size
+    :: Word32
+foreign import capi "tox/tox.h tox_group_peer_get_name_size" tox_group_peer_get_name_size
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrGroupPeerQuery -> IO CSize
+foreign import capi "tox/tox.h tox_group_peer_get_name" tox_group_peer_get_name
+    :: ToxPtr
+    -> Word32
+    -> Word32
+    -> Ptr Word8
+    -> Ptr CErrGroupPeerQuery
+    -> IO CBool
+foreign import capi "tox/tox.h tox_group_peer_get_status" tox_group_peer_get_status
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrGroupPeerQuery -> IO CInt
+foreign import capi "tox/tox.h tox_group_peer_get_role" tox_group_peer_get_role
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrGroupPeerQuery -> IO CInt
+foreign import capi "tox/tox.h tox_group_peer_get_connection_status" tox_group_peer_get_connection_status
+    :: ToxPtr -> Word32 -> Word32 -> Ptr CErrGroupPeerQuery -> IO CInt
+foreign import capi "tox/tox.h tox_group_peer_get_public_key" tox_group_peer_get_public_key
+    :: ToxPtr
+    -> Word32
+    -> Word32
+    -> Ptr Word8
+    -> Ptr CErrGroupPeerQuery
+    -> IO CBool
+foreign import capi "tox/tox.h tox_version_major" tox_version_major :: Word32
+foreign import capi "tox/tox.h tox_version_minor" tox_version_minor :: Word32
+foreign import capi "tox/tox.h tox_version_patch" tox_version_patch :: Word32
+foreign import capi "tox/tox.h tox_version_is_compatible" tox_version_is_compatible
+    :: Word32 -> Word32 -> Word32 -> IO CBool
+foreign import capi "tox/tox.h tox_public_key_size" tox_public_key_size
+    :: Word32
+foreign import capi "tox/tox.h tox_secret_key_size" tox_secret_key_size
+    :: Word32
+foreign import capi "tox/tox.h tox_dht_id_size" tox_dht_id_size :: Word32
+foreign import capi "tox/tox.h tox_nospam_size" tox_nospam_size :: Word32
+foreign import capi "tox/tox.h tox_address_size" tox_address_size :: Word32
+foreign import capi "tox/tox.h tox_max_name_length" tox_max_name_length
+    :: Word32
+foreign import capi "tox/tox.h tox_max_status_message_length" tox_max_status_message_length
+    :: Word32
+foreign import capi "tox/tox.h tox_max_friend_request_length" tox_max_friend_request_length
+    :: Word32
+foreign import capi "tox/tox.h tox_max_message_length" tox_max_message_length
+    :: Word32
+foreign import capi "tox/tox.h tox_max_custom_packet_size" tox_max_custom_packet_size
+    :: Word32
+foreign import capi "tox/tox.h tox_hash_length" tox_hash_length :: Word32
+foreign import capi "tox/tox.h tox_max_filename_length" tox_max_filename_length
+    :: Word32
+foreign import capi "tox/tox.h tox_max_hostname_length" tox_max_hostname_length
+    :: Word32
+foreign import capi "tox/tox.h tox_user_status_to_string" tox_user_status_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_message_type_to_string" tox_message_type_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_new_to_string" tox_err_new_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_new" tox_new
+    :: OptionsPtr -> Ptr CErrNew -> IO ToxPtr
+foreign import capi "tox/tox.h tox_kill" tox_kill :: ToxPtr -> IO ()
+foreign import capi "tox/tox.h tox_get_savedata_size" tox_get_savedata_size
+    :: ToxPtr -> IO CSize
+foreign import capi "tox/tox.h tox_get_savedata" tox_get_savedata
+    :: ToxPtr -> Ptr Word8 -> IO ()
+foreign import capi "tox/tox.h tox_err_bootstrap_to_string" tox_err_bootstrap_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_bootstrap" tox_bootstrap
+    :: ToxPtr -> CString -> Word16 -> Ptr Word8 -> Ptr CErrBootstrap -> IO CBool
+foreign import capi "tox/tox.h tox_add_tcp_relay" tox_add_tcp_relay
+    :: ToxPtr -> CString -> Word16 -> Ptr Word8 -> Ptr CErrBootstrap -> IO CBool
+foreign import capi "tox/tox.h tox_connection_to_string" tox_connection_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_self_get_connection_status" tox_self_get_connection_status
+    :: ToxPtr -> IO CInt
+foreign import capi "tox/tox.h tox_iteration_interval" tox_iteration_interval
+    :: ToxPtr -> IO Word32
+foreign import capi "tox/tox.h tox_iterate" tox_iterate
+    :: ToxPtr -> Ptr () -> IO ()
+foreign import capi "tox/tox.h tox_self_get_address" tox_self_get_address
+    :: ToxPtr -> Ptr Word8 -> IO ()
+foreign import capi "tox/tox.h tox_self_set_nospam" tox_self_set_nospam
+    :: ToxPtr -> Word32 -> IO ()
+foreign import capi "tox/tox.h tox_self_get_nospam" tox_self_get_nospam
+    :: ToxPtr -> IO Word32
+foreign import capi "tox/tox.h tox_self_get_public_key" tox_self_get_public_key
+    :: ToxPtr -> Ptr Word8 -> IO ()
+foreign import capi "tox/tox.h tox_self_get_secret_key" tox_self_get_secret_key
+    :: ToxPtr -> Ptr Word8 -> IO ()
+foreign import capi "tox/tox.h tox_err_set_info_to_string" tox_err_set_info_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_self_set_name" tox_self_set_name
+    :: ToxPtr -> Ptr Word8 -> CSize -> Ptr CErrSetInfo -> IO CBool
+foreign import capi "tox/tox.h tox_self_get_name_size" tox_self_get_name_size
+    :: ToxPtr -> IO CSize
+foreign import capi "tox/tox.h tox_self_get_name" tox_self_get_name
+    :: ToxPtr -> Ptr Word8 -> IO ()
+foreign import capi "tox/tox.h tox_self_set_status_message" tox_self_set_status_message
+    :: ToxPtr -> Ptr Word8 -> CSize -> Ptr CErrSetInfo -> IO CBool
+foreign import capi "tox/tox.h tox_self_get_status_message_size" tox_self_get_status_message_size
+    :: ToxPtr -> IO CSize
+foreign import capi "tox/tox.h tox_self_get_status_message" tox_self_get_status_message
+    :: ToxPtr -> Ptr Word8 -> IO ()
+foreign import capi "tox/tox.h tox_self_set_status" tox_self_set_status
+    :: ToxPtr -> CInt -> IO ()
+foreign import capi "tox/tox.h tox_self_get_status" tox_self_get_status
+    :: ToxPtr -> IO CInt
+foreign import capi "tox/tox.h tox_err_friend_add_to_string" tox_err_friend_add_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_friend_delete_to_string" tox_err_friend_delete_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_friend_by_public_key_to_string" tox_err_friend_by_public_key_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_self_get_friend_list_size" tox_self_get_friend_list_size
+    :: ToxPtr -> IO CSize
+foreign import capi "tox/tox.h tox_self_get_friend_list" tox_self_get_friend_list
+    :: ToxPtr -> Ptr Word32 -> IO ()
+foreign import capi "tox/tox.h tox_err_friend_get_public_key_to_string" tox_err_friend_get_public_key_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_friend_get_last_online_to_string" tox_err_friend_get_last_online_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_friend_query_to_string" tox_err_friend_query_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_set_typing_to_string" tox_err_set_typing_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_friend_send_message_to_string" tox_err_friend_send_message_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_hash" tox_hash
+    :: Ptr Word8 -> Ptr Word8 -> CSize -> IO CBool
+foreign import capi "tox/tox.h tox_err_file_control_to_string" tox_err_file_control_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_file_seek_to_string" tox_err_file_seek_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_file_get_to_string" tox_err_file_get_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_file_by_id_to_string" tox_err_file_by_id_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_file_send_to_string" tox_err_file_send_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_file_send_chunk_to_string" tox_err_file_send_chunk_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_conference_new_to_string" tox_err_conference_new_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_conference_delete_to_string" tox_err_conference_delete_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_conference_peer_query_to_string" tox_err_conference_peer_query_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_conference_set_max_offline_to_string" tox_err_conference_set_max_offline_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_conference_invite_to_string" tox_err_conference_invite_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_conference_join_to_string" tox_err_conference_join_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_conference_send_message_to_string" tox_err_conference_send_message_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_conference_title_to_string" tox_err_conference_title_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_conference_get_chatlist_size" tox_conference_get_chatlist_size
+    :: ToxPtr -> IO CSize
+foreign import capi "tox/tox.h tox_conference_get_chatlist" tox_conference_get_chatlist
+    :: ToxPtr -> Ptr Word32 -> IO ()
+foreign import capi "tox/tox.h tox_err_conference_get_type_to_string" tox_err_conference_get_type_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_conference_by_id_to_string" tox_err_conference_by_id_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_conference_by_uid_to_string" tox_err_conference_by_uid_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_friend_custom_packet_to_string" tox_err_friend_custom_packet_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_get_port_to_string" tox_err_get_port_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_self_get_dht_id" tox_self_get_dht_id
+    :: ToxPtr -> Ptr Word8 -> IO ()
+foreign import capi "tox/tox.h tox_self_get_udp_port" tox_self_get_udp_port
+    :: ToxPtr -> Ptr CErrGetPort -> IO Word16
+foreign import capi "tox/tox.h tox_self_get_tcp_port" tox_self_get_tcp_port
+    :: ToxPtr -> Ptr CErrGetPort -> IO Word16
+foreign import capi "tox/tox.h tox_err_group_new_to_string" tox_err_group_new_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_join_to_string" tox_err_group_join_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_is_connected_to_string" tox_err_group_is_connected_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_disconnect_to_string" tox_err_group_disconnect_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_reconnect_to_string" tox_err_group_reconnect_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_leave_to_string" tox_err_group_leave_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_self_query_to_string" tox_err_group_self_query_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_self_name_set_to_string" tox_err_group_self_name_set_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_self_status_set_to_string" tox_err_group_self_status_set_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_peer_query_to_string" tox_err_group_peer_query_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_state_query_to_string" tox_err_group_state_query_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_topic_set_to_string" tox_err_group_topic_set_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_by_id_to_string" tox_err_group_by_id_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_group_get_group_list_size" tox_group_get_group_list_size
+    :: ToxPtr -> IO Word32
+foreign import capi "tox/tox.h tox_group_get_group_list" tox_group_get_group_list
+    :: ToxPtr -> Ptr Word32 -> IO ()
+foreign import capi "tox/tox.h tox_err_group_send_message_to_string" tox_err_group_send_message_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_send_private_message_to_string" tox_err_group_send_private_message_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_send_custom_packet_to_string" tox_err_group_send_custom_packet_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_send_custom_private_packet_to_string" tox_err_group_send_custom_private_packet_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_invite_friend_to_string" tox_err_group_invite_friend_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_invite_accept_to_string" tox_err_group_invite_accept_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_set_password_to_string" tox_err_group_set_password_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_set_topic_lock_to_string" tox_err_group_set_topic_lock_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_set_voice_state_to_string" tox_err_group_set_voice_state_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_set_privacy_state_to_string" tox_err_group_set_privacy_state_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_set_peer_limit_to_string" tox_err_group_set_peer_limit_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_set_ignore_to_string" tox_err_group_set_ignore_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_set_role_to_string" tox_err_group_set_role_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_err_group_kick_peer_to_string" tox_err_group_kick_peer_to_string
+    :: CInt -> IO (ConstPtr CChar)
+foreign import capi "tox/tox.h tox_callback_self_connection_status" tox_callback_self_connection_status
+    :: ToxPtr -> FunPtr SelfConnectionStatusCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_friend_name" tox_callback_friend_name
+    :: ToxPtr -> FunPtr FriendNameCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_friend_status_message" tox_callback_friend_status_message
+    :: ToxPtr -> FunPtr FriendStatusMessageCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_friend_status" tox_callback_friend_status
+    :: ToxPtr -> FunPtr FriendStatusCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_friend_connection_status" tox_callback_friend_connection_status
+    :: ToxPtr -> FunPtr FriendConnectionStatusCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_friend_typing" tox_callback_friend_typing
+    :: ToxPtr -> FunPtr FriendTypingCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_friend_read_receipt" tox_callback_friend_read_receipt
+    :: ToxPtr -> FunPtr FriendReadReceiptCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_friend_request" tox_callback_friend_request
+    :: ToxPtr -> FunPtr FriendRequestCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_friend_message" tox_callback_friend_message
+    :: ToxPtr -> FunPtr FriendMessageCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_file_recv_control" tox_callback_file_recv_control
+    :: ToxPtr -> FunPtr FileRecvControlCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_file_chunk_request" tox_callback_file_chunk_request
+    :: ToxPtr -> FunPtr FileChunkRequestCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_file_recv" tox_callback_file_recv
+    :: ToxPtr -> FunPtr FileRecvCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_file_recv_chunk" tox_callback_file_recv_chunk
+    :: ToxPtr -> FunPtr FileRecvChunkCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_conference_invite" tox_callback_conference_invite
+    :: ToxPtr -> FunPtr ConferenceInviteCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_conference_connected" tox_callback_conference_connected
+    :: ToxPtr -> FunPtr ConferenceConnectedCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_conference_message" tox_callback_conference_message
+    :: ToxPtr -> FunPtr ConferenceMessageCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_conference_title" tox_callback_conference_title
+    :: ToxPtr -> FunPtr ConferenceTitleCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_conference_peer_name" tox_callback_conference_peer_name
+    :: ToxPtr -> FunPtr ConferencePeerNameCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_conference_peer_list_changed" tox_callback_conference_peer_list_changed
+    :: ToxPtr -> FunPtr ConferencePeerListChangedCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_friend_lossy_packet" tox_callback_friend_lossy_packet
+    :: ToxPtr -> FunPtr FriendLossyPacketCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_friend_lossless_packet" tox_callback_friend_lossless_packet
+    :: ToxPtr -> FunPtr FriendLosslessPacketCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_peer_name" tox_callback_group_peer_name
+    :: ToxPtr -> FunPtr GroupPeerNameCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_peer_status" tox_callback_group_peer_status
+    :: ToxPtr -> FunPtr GroupPeerStatusCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_topic" tox_callback_group_topic
+    :: ToxPtr -> FunPtr GroupTopicCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_privacy_state" tox_callback_group_privacy_state
+    :: ToxPtr -> FunPtr GroupPrivacyStateCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_voice_state" tox_callback_group_voice_state
+    :: ToxPtr -> FunPtr GroupVoiceStateCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_topic_lock" tox_callback_group_topic_lock
+    :: ToxPtr -> FunPtr GroupTopicLockCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_peer_limit" tox_callback_group_peer_limit
+    :: ToxPtr -> FunPtr GroupPeerLimitCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_password" tox_callback_group_password
+    :: ToxPtr -> FunPtr GroupPasswordCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_message" tox_callback_group_message
+    :: ToxPtr -> FunPtr GroupMessageCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_private_message" tox_callback_group_private_message
+    :: ToxPtr -> FunPtr GroupPrivateMessageCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_custom_packet" tox_callback_group_custom_packet
+    :: ToxPtr -> FunPtr GroupCustomPacketCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_custom_private_packet" tox_callback_group_custom_private_packet
+    :: ToxPtr -> FunPtr GroupCustomPrivatePacketCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_invite" tox_callback_group_invite
+    :: ToxPtr -> FunPtr GroupInviteCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_peer_join" tox_callback_group_peer_join
+    :: ToxPtr -> FunPtr GroupPeerJoinCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_peer_exit" tox_callback_group_peer_exit
+    :: ToxPtr -> FunPtr GroupPeerExitCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_self_join" tox_callback_group_self_join
+    :: ToxPtr -> FunPtr GroupSelfJoinCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_join_fail" tox_callback_group_join_fail
+    :: ToxPtr -> FunPtr GroupJoinFailCb -> IO ()
+foreign import capi "tox/tox.h tox_callback_group_moderation" tox_callback_group_moderation
+    :: ToxPtr -> FunPtr GroupModerationCb -> IO ()
